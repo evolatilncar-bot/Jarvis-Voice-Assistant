@@ -22,6 +22,8 @@ import type {
 import type {
   HealthStatus,
   JarvisSpeakInput,
+  JarvisTranscribeInput,
+  JarvisTranscribeOutput,
   OpenaiConversation,
   OpenaiConversationInput,
   OpenaiConversationWithMessages,
@@ -573,11 +575,11 @@ export const getJarvisSpeakUrl = () => {
 }
 
 /**
- * @summary Convert text to JARVIS voice audio
+ * @summary Convert text to JARVIS voice audio (streaming SSE for web)
  */
-export const jarvisSpeak = async (jarvisSpeakInput: JarvisSpeakInput, options?: RequestInit): Promise<Blob> => {
+export const jarvisSpeak = async (jarvisSpeakInput: JarvisSpeakInput, options?: RequestInit): Promise<unknown> => {
 
-  return customFetch<Blob>(getJarvisSpeakUrl(),
+  return customFetch<unknown>(getJarvisSpeakUrl(),
   {
     ...options,
     method: 'POST',
@@ -622,7 +624,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type JarvisSpeakMutationError = ErrorType<unknown>
 
     /**
- * @summary Convert text to JARVIS voice audio
+ * @summary Convert text to JARVIS voice audio (streaming SSE for web)
  */
 export const useJarvisSpeak = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof jarvisSpeak>>, TError,{data: BodyType<JarvisSpeakInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -633,5 +635,147 @@ export const useJarvisSpeak = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getJarvisSpeakMutationOptions(options));
+    }
+
+export const getJarvisSpeakFileUrl = () => {
+
+
+
+
+  return `/api/jarvis/speak-file`
+}
+
+/**
+ * @summary Convert text to JARVIS voice audio file (full MP3 for mobile)
+ */
+export const jarvisSpeakFile = async (jarvisSpeakInput: JarvisSpeakInput, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getJarvisSpeakFileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      jarvisSpeakInput,)
+  }
+);}
+
+
+
+
+export const getJarvisSpeakFileMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof jarvisSpeakFile>>, TError,{data: BodyType<JarvisSpeakInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof jarvisSpeakFile>>, TError,{data: BodyType<JarvisSpeakInput>}, TContext> => {
+
+const mutationKey = ['jarvisSpeakFile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof jarvisSpeakFile>>, {data: BodyType<JarvisSpeakInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  jarvisSpeakFile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JarvisSpeakFileMutationResult = NonNullable<Awaited<ReturnType<typeof jarvisSpeakFile>>>
+    export type JarvisSpeakFileMutationBody = BodyType<JarvisSpeakInput>
+    export type JarvisSpeakFileMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Convert text to JARVIS voice audio file (full MP3 for mobile)
+ */
+export const useJarvisSpeakFile = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof jarvisSpeakFile>>, TError,{data: BodyType<JarvisSpeakInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof jarvisSpeakFile>>,
+        TError,
+        {data: BodyType<JarvisSpeakInput>},
+        TContext
+      > => {
+      return useMutation(getJarvisSpeakFileMutationOptions(options));
+    }
+
+export const getJarvisTranscribeUrl = () => {
+
+
+
+
+  return `/api/jarvis/transcribe`
+}
+
+/**
+ * @summary Transcribe audio to text
+ */
+export const jarvisTranscribe = async (jarvisTranscribeInput: JarvisTranscribeInput, options?: RequestInit): Promise<JarvisTranscribeOutput> => {
+
+  return customFetch<JarvisTranscribeOutput>(getJarvisTranscribeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      jarvisTranscribeInput,)
+  }
+);}
+
+
+
+
+export const getJarvisTranscribeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof jarvisTranscribe>>, TError,{data: BodyType<JarvisTranscribeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof jarvisTranscribe>>, TError,{data: BodyType<JarvisTranscribeInput>}, TContext> => {
+
+const mutationKey = ['jarvisTranscribe'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof jarvisTranscribe>>, {data: BodyType<JarvisTranscribeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  jarvisTranscribe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JarvisTranscribeMutationResult = NonNullable<Awaited<ReturnType<typeof jarvisTranscribe>>>
+    export type JarvisTranscribeMutationBody = BodyType<JarvisTranscribeInput>
+    export type JarvisTranscribeMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Transcribe audio to text
+ */
+export const useJarvisTranscribe = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof jarvisTranscribe>>, TError,{data: BodyType<JarvisTranscribeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof jarvisTranscribe>>,
+        TError,
+        {data: BodyType<JarvisTranscribeInput>},
+        TContext
+      > => {
+      return useMutation(getJarvisTranscribeMutationOptions(options));
     }
 

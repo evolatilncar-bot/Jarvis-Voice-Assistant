@@ -8,6 +8,8 @@
 
 export * from './healthStatus';
 export * from './jarvisSpeakInput';
+export * from './jarvisTranscribeInput';
+export * from './jarvisTranscribeOutput';
 export * from './openaiConversation';
 export * from './openaiConversationInput';
 export * from './openaiConversationWithMessages';

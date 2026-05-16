@@ -46,3 +46,14 @@ export interface JarvisSpeakInput {
   text: string;
 }
 
+export interface JarvisTranscribeInput {
+  /** Base64-encoded audio data */
+  audio: string;
+  /** Audio format (m4a, mp4, mp3, wav, webm) */
+  format: string;
+}
+
+export interface JarvisTranscribeOutput {
+  text: string;
+}
+

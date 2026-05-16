@@ -95,9 +95,30 @@ export const SendOpenaiMessageBody = zod.object({
 
 
 /**
- * @summary Convert text to JARVIS voice audio
+ * @summary Convert text to JARVIS voice audio (streaming SSE for web)
  */
 export const JarvisSpeakBody = zod.object({
+  "text": zod.string()
+})
+
+
+/**
+ * @summary Convert text to JARVIS voice audio file (full MP3 for mobile)
+ */
+export const JarvisSpeakFileBody = zod.object({
+  "text": zod.string()
+})
+
+
+/**
+ * @summary Transcribe audio to text
+ */
+export const JarvisTranscribeBody = zod.object({
+  "audio": zod.string().describe('Base64-encoded audio data'),
+  "format": zod.string().describe('Audio format (m4a, mp4, mp3, wav, webm)')
+})
+
+export const JarvisTranscribeResponse = zod.object({
   "text": zod.string()
 })
 

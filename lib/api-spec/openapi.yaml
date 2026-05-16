@@ -147,7 +147,7 @@ paths:
     post:
       operationId: jarvisSpeak
       tags: [jarvis]
-      summary: Convert text to JARVIS voice audio
+      summary: Convert text to JARVIS voice audio (streaming SSE for web)
       requestBody:
         required: true
         content:
@@ -156,9 +156,43 @@ paths:
               $ref: "#/components/schemas/JarvisSpeakInput"
       responses:
         "200":
-          description: Audio file in mp3 format
+          description: SSE stream of PCM16 audio chunks
+          content:
+            text/event-stream: {}
+  /jarvis/speak-file:
+    post:
+      operationId: jarvisSpeakFile
+      tags: [jarvis]
+      summary: Convert text to JARVIS voice audio file (full MP3 for mobile)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JarvisSpeakInput"
+      responses:
+        "200":
+          description: Full MP3 audio file
           content:
             audio/mpeg: {}
+  /jarvis/transcribe:
+    post:
+      operationId: jarvisTranscribe
+      tags: [jarvis]
+      summary: Transcribe audio to text
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JarvisTranscribeInput"
+      responses:
+        "200":
+          description: Transcription result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JarvisTranscribeOutput"
 components:
   schemas:
     HealthStatus:
@@ -243,6 +277,25 @@ components:
       required:
         - error
     JarvisSpeakInput:
+      type: object
+      properties:
+        text:
+          type: string
+      required:
+        - text
+    JarvisTranscribeInput:
+      type: object
+      properties:
+        audio:
+          type: string
+          description: Base64-encoded audio data
+        format:
+          type: string
+          description: Audio format (m4a, mp4, mp3, wav, webm)
+      required:
+        - audio
+        - format
+    JarvisTranscribeOutput:
       type: object
       properties:
         text:

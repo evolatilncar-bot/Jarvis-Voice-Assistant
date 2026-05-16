@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/jarvis-mobile/"
+title = "J.A.R.V.I.S Mobile"
+version = "1.0.0"
+id = "artifacts/jarvis-mobile"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/jarvis-mobile/" ]
+localPort = 24963
+
+[services.development]
+run = "pnpm --filter @workspace/jarvis-mobile run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/jarvis-mobile", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/jarvis-mobile", "run", "serve" ]
+
+[services.env]
+PORT = "24963"
+BASE_PATH = "/jarvis-mobile/"

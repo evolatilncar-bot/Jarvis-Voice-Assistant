@@ -23,8 +23,9 @@ export default function JarvisInterface() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [bootComplete, setBootComplete] = useState(false);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const speakTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const createConversation = useCreateOpenaiConversation();
 
@@ -33,9 +34,9 @@ export default function JarvisInterface() {
     { query: { enabled: !!conversationId, queryKey: getGetOpenaiConversationQueryKey(conversationId!) } }
   );
 
-  // Boot: create conversation
+  // Boot: restore or create conversation — localStorage for cross-session memory
   useEffect(() => {
-    const stored = sessionStorage.getItem("jarvis_conv_id");
+    const stored = localStorage.getItem("jarvis_conv_id");
     if (stored) {
       setConversationId(Number(stored));
       setBootComplete(true);
@@ -46,7 +47,7 @@ export default function JarvisInterface() {
       {
         onSuccess: (conv) => {
           setConversationId(conv.id);
-          sessionStorage.setItem("jarvis_conv_id", String(conv.id));
+          localStorage.setItem("jarvis_conv_id", String(conv.id));
           setBootComplete(true);
         },
       }
@@ -66,33 +67,111 @@ export default function JarvisInterface() {
     }
   }, [conversation]);
 
+  const stopAudio = useCallback(() => {
+    if (speakTimeoutRef.current) {
+      clearTimeout(speakTimeoutRef.current);
+      speakTimeoutRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setIsSpeaking(false);
+  }, []);
+
+  // Stream PCM16 audio from SSE and play via Web Audio API as chunks arrive
   const speakJarvis = useCallback(async (text: string) => {
+    stopAudio();
+
     try {
       setIsSpeaking(true);
+
       const response = await fetch("/api/jarvis/speak", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
-      if (!response.ok) return;
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => {
-        URL.revokeObjectURL(url);
+
+      if (!response.ok || !response.body) {
         setIsSpeaking(false);
-        audioRef.current = null;
+        return;
+      }
+
+      // PCM16 at 24kHz — matches gpt-audio output
+      const SAMPLE_RATE = 24000;
+      const audioCtx = new AudioContext({ sampleRate: SAMPLE_RATE });
+      audioCtxRef.current = audioCtx;
+      let nextStartTime = audioCtx.currentTime + 0.05;
+
+      const scheduleChunk = (base64: string) => {
+        try {
+          const binary = atob(base64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+          const samples = Math.floor(bytes.length / 2);
+          if (samples === 0) return;
+
+          const audioBuf = audioCtx.createBuffer(1, samples, SAMPLE_RATE);
+          const channelData = audioBuf.getChannelData(0);
+          const view = new DataView(bytes.buffer);
+          for (let i = 0; i < samples; i++) {
+            channelData[i] = view.getInt16(i * 2, true) / 32768;
+          }
+
+          const source = audioCtx.createBufferSource();
+          source.buffer = audioBuf;
+          source.connect(audioCtx.destination);
+
+          // Keep scheduling contiguous, recover from gaps
+          if (nextStartTime < audioCtx.currentTime + 0.02) {
+            nextStartTime = audioCtx.currentTime + 0.05;
+          }
+          source.start(nextStartTime);
+          nextStartTime += audioBuf.duration;
+        } catch {
+          // skip bad chunk
+        }
       };
-      audio.onerror = () => {
-        URL.revokeObjectURL(url);
-        setIsSpeaking(false);
-      };
-      await audio.play();
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              if (data.audio) scheduleChunk(data.audio);
+            } catch {
+              // skip parse errors
+            }
+          }
+        }
+      }
+
+      // Wait for all scheduled audio to finish then clean up
+      const remaining = Math.max(0, (nextStartTime - audioCtx.currentTime) * 1000) + 300;
+      speakTimeoutRef.current = setTimeout(() => {
+        if (audioCtxRef.current === audioCtx) {
+          audioCtx.close().catch(() => {});
+          audioCtxRef.current = null;
+          setIsSpeaking(false);
+        }
+      }, remaining);
+
     } catch {
       setIsSpeaking(false);
     }
-  }, []);
+  }, [stopAudio]);
 
   const handleSend = useCallback(async (text: string) => {
     if (!conversationId || isProcessing) return;
@@ -101,6 +180,7 @@ export default function JarvisInterface() {
     setMessages((prev) => [...prev, userMsg]);
     setIsProcessing(true);
     setStreamingContent("");
+    stopAudio();
 
     abortRef.current = new AbortController();
 
@@ -140,20 +220,17 @@ export default function JarvisInterface() {
               }
               if (data.done) {
                 setStreamingContent("");
-                const assistantMsg: Message = {
-                  id: `a-${Date.now()}`,
-                  role: "assistant",
-                  content: fullResponse,
-                };
-                setMessages((prev) => [...prev, assistantMsg]);
+                setMessages((prev) => [
+                  ...prev,
+                  { id: `a-${Date.now()}`, role: "assistant", content: fullResponse },
+                ]);
                 setIsProcessing(false);
 
-                // Refresh from server
                 queryClient.invalidateQueries({
                   queryKey: getGetOpenaiConversationQueryKey(conversationId),
                 });
 
-                // Speak the response
+                // Start speaking immediately — streams audio as it's generated
                 speakJarvis(fullResponse);
               }
             } catch {
@@ -164,17 +241,19 @@ export default function JarvisInterface() {
       }
     } catch (err: unknown) {
       if (err instanceof Error && err.name !== "AbortError") {
-        const errMsg: Message = {
-          id: `e-${Date.now()}`,
-          role: "assistant",
-          content: "I appear to be experiencing a technical difficulty, Sir. Please try again.",
-        };
-        setMessages((prev) => [...prev, errMsg]);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `e-${Date.now()}`,
+            role: "assistant",
+            content: "I appear to be experiencing a technical difficulty, Sir. Please try again.",
+          },
+        ]);
       }
       setStreamingContent("");
       setIsProcessing(false);
     }
-  }, [conversationId, isProcessing, queryClient, speakJarvis]);
+  }, [conversationId, isProcessing, queryClient, speakJarvis, stopAudio]);
 
   const systemStatus = isProcessing ? "PROCESSING" : isSpeaking ? "SPEAKING" : bootComplete ? "ONLINE" : "INITIALIZING";
 
